@@ -18,6 +18,11 @@ public class RelayCommand : ICommand
         remove { CommandManager.RequerySuggested -= value; }
     }
 
+    public void RaiseCanExecuteChanged()
+    {
+        CommandManager.InvalidateRequerySuggested();
+    }
+
     public bool CanExecute(object parameter)
     {
         return _canExecute == null || _canExecute(parameter);

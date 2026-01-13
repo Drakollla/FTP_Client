@@ -1,43 +1,39 @@
 ﻿using FTP_Client.Enums;
 using FTP_Client.Models;
+using FTP_Client.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 
 namespace FTP_Client.ViewModels
 {
-    public class FilePanelViewModel : ObservableObject
+    public abstract class FilePanelViewModel : ObservableObject
     {
+        protected readonly ILoggerService Logger;
+
         public event Action<string> NavigateRequested;
 
-        public FilePanelViewModel(string title, PanelType panelType)
+        protected FilePanelViewModel(ILoggerService logger)
         {
-            Title = title;
-            PanelType = panelType;
+            Logger = logger;
+
             GoBackCommand = new RelayCommand(_ => GoBack(), _ => CanGoBack());
             GoForwardCommand = new RelayCommand(_ => GoForward(), _ => CanGoForward());
+            GoHomeCommand = new RelayCommand(_ => NavigateHome());
             ItemDoubleClickCommand = new RelayCommand(_ => NavigateToSelected(), _ => CanNavigateToSelected());
-
-            var homePath = title == "Локальный диск" ? MainViewModel.LocalRootPath : "/";
-            GoHomeCommand = new RelayCommand(_ => NavigateHome(homePath));
         }
 
-        #region PropertiesAndFields
+        #region Properties
 
         private FileItem _selectedFileItem;
         private string _currentPath;
 
-        public string Title { get; }
-
-        public PanelType PanelType { get; }
-
         public ObservableCollection<FileItem> FilesAndFolders { get; } = new();
-
         public Stack<string> BackStack { get; } = new();
-
         public Stack<string> ForwardStack { get; } = new();
 
         public FileItem SelectedFileItem
@@ -51,10 +47,19 @@ namespace FTP_Client.ViewModels
             get => _currentPath;
             set => SetProperty(ref _currentPath, value);
         }
-      
+
         #endregion
 
-        #region Methods
+        #region Abstract Members
+        public abstract PanelType PanelType { get; }
+        public abstract string Title { get; }
+        public abstract string HomePath { get; }
+
+        public abstract Task RefreshAsync();
+        public abstract Task LoadDirectoryAsync(string path);
+        #endregion
+
+        #region Navigation Logic
 
         private void GoBack()
         {
@@ -62,7 +67,7 @@ namespace FTP_Client.ViewModels
             {
                 ForwardStack.Push(CurrentPath);
                 var path = BackStack.Pop();
-                NavigateRequested?.Invoke(path);
+                NotifyNavigation(path);
             }
         }
 
@@ -72,28 +77,52 @@ namespace FTP_Client.ViewModels
             {
                 BackStack.Push(CurrentPath);
                 var path = ForwardStack.Pop();
-                NavigateRequested?.Invoke(path);
+                NotifyNavigation(path);
             }
         }
 
-        private void NavigateHome(string homePath)
+        private void NavigateHome()
         {
-            BackStack.Clear();
+            if (CurrentPath == HomePath) return;
+
+            BackStack.Push(CurrentPath);
             ForwardStack.Clear();
-            NavigateRequested?.Invoke(homePath);
+            NotifyNavigation(HomePath);
         }
 
         private void NavigateToSelected()
         {
-            if (SelectedFileItem.IsDirectory)
+            if (SelectedFileItem != null && SelectedFileItem.IsDirectory)
             {
                 BackStack.Push(CurrentPath);
                 ForwardStack.Clear();
 
-                var newPath = Path.Combine(CurrentPath, SelectedFileItem.FileName);
-                NavigateRequested?.Invoke(newPath);
+                var newPath = CombinePath(CurrentPath, SelectedFileItem.FileName);
+                NotifyNavigation(newPath);
             }
         }
+
+        private void NotifyNavigation(string path)
+        {
+            NavigateRequested?.Invoke(path);
+            
+            UpdateNavButtons();
+        }
+
+        private void UpdateNavButtons()
+        {
+            (GoBackCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            (GoForwardCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        }
+
+        protected virtual string CombinePath(string baseDir, string subDir)
+        {
+            return Path.Combine(baseDir, subDir);
+        }
+
+        #endregion
+
+        #region Helpers
 
         public void LoadItems(IEnumerable<FileItem> items, string newPath)
         {
@@ -110,24 +139,24 @@ namespace FTP_Client.ViewModels
             });
 
             CurrentPath = newPath;
+            UpdateNavButtons();
         }
-
-        public void ClearFiles() => FilesAndFolders.Clear();
-
-        public void AddFile(FileItem file) => FilesAndFolders.Add(file);
 
         private bool CanGoBack() => BackStack.Count > 0;
         private bool CanGoForward() => ForwardStack.Count > 0;
         private bool CanNavigateToSelected() => SelectedFileItem != null && SelectedFileItem.IsDirectory;
+
         #endregion
 
-        #region Commands
-
+        #region Command Properties
         public ICommand GoBackCommand { get; }
         public ICommand GoForwardCommand { get; }
         public ICommand GoHomeCommand { get; }
         public ICommand ItemDoubleClickCommand { get; }
-
+        public abstract ICommand DeleteCommand { get; }
+        public abstract ICommand RenameCommand { get; }
+        public abstract ICommand CreateDirectoryCommand { get; }
+        public abstract ICommand RefreshCommand { get; }
         #endregion
     }
 }
