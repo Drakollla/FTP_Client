@@ -50,18 +50,3 @@ The application is built based on the **MVVM (Model-View-ViewModel)** architectu
 
 6.  **Run the application:**
     Press `F5` or click the "Start" button on the toolbar to run the application in debug mode.
-
-## Future Plans (TODO)
-
-The project is complete as a learning exercise but has potential for further development. Below are possible improvements and new features.
-
-### Key Features
-- [ ] Support for secure protocols **SFTP** and **FTPS**.
-- [ ] Implement a queue for background file uploads and downloads.
-- [ ] Add a manager to save connection profiles.
-- [ ] Implement a directory synchronization feature.
-
-### UI Improvements
-- [ ] Support for Drag-and-Drop between panels.
-- [ ] Add a context menu for files and folders.
-- [ ] Add a light theme option.
